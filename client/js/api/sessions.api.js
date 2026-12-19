@@ -80,3 +80,12 @@ export function getSessionQr(sessionId, hostToken) {
     },
   });
 }
+
+export function deleteHostSession(sessionId, hostToken) {
+  return requestJson(`/api/sessions/${encodeURIComponent(sessionId)}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${hostToken}`,
+    },
+  });
+}

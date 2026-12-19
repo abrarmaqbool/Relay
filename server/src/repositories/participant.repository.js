@@ -11,6 +11,7 @@ function mapPublicSessionRow(row) {
     sessionMode: row.session_mode,
     allowAnonymousJoining: row.allow_anonymous_joining,
     showResultsAutomatically: row.show_results_automatically,
+    openEndedPrompt: row.open_ended_prompt || '',
     status: row.status,
   };
 }
@@ -30,7 +31,7 @@ function mapParticipantRow(row) {
 export async function findSessionByCode(code, dbConfig = config.db) {
   const result = await query(
     `SELECT id, code, title, description, session_mode,
-            allow_anonymous_joining, show_results_automatically, status
+            allow_anonymous_joining, show_results_automatically, open_ended_prompt, status
      FROM sessions
      WHERE UPPER(code) = UPPER($1)`,
     [code],
@@ -74,6 +75,18 @@ export async function touchParticipantLastSeen(participantId, dbConfig = config.
      SET last_seen_at = NOW()
      WHERE id = $1
      RETURNING id, session_id, display_name, joined_at, last_seen_at`,
+    [participantId],
+    dbConfig
+  );
+  return mapParticipantRow(result.rows[0]);
+}
+
+export async function findById(participantId, dbConfig = config.db) {
+  const result = await query(
+    `SELECT id, session_id, display_name, joined_at, last_seen_at
+     FROM participants
+     WHERE id = $1
+     LIMIT 1`,
     [participantId],
     dbConfig
   );

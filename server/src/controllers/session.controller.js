@@ -52,5 +52,14 @@ export function createSessionController(sessionService, qrService) {
         next(err);
       }
     },
+
+    async deleteDraft(req, res, next) {
+      try {
+        const result = await sessionService.deleteSession(req.hostSession);
+        res.status(200).json(result);
+      } catch (err) {
+        next(err);
+      }
+    },
   };
 }

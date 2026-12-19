@@ -30,9 +30,21 @@ export function createQaController({ qaService }) {
     }
   }
 
+  async function submitParticipantQuestion(req, res, next) {
+    try {
+      const auth = req.headers.authorization || '';
+      const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+      const result = await qaService.submitQuestionByCode(req.params.code, token, req.body);
+      res.status(201).json(result);
+    } catch (error) {
+      next(error);
+    }
+  }
+
   return {
     listHostQuestions,
     moderateQuestion,
     listParticipantQuestions,
+    submitParticipantQuestion,
   };
 }

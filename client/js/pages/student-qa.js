@@ -3,7 +3,7 @@ import { getQueryParam, routeUrl } from '../utils/routes.js';
 import { getPreviewState } from '../utils/storage.js';
 import { getParticipantSession, removeParticipantSession } from '../utils/participant-store.js';
 import { verifyParticipantSession } from '../api/participants.api.js';
-import { listParticipantQuestions } from '../api/qa.api.js';
+import { listParticipantQuestions, submitParticipantQuestion } from '../api/qa.api.js';
 import { RelaySocketClient, WS_EVENTS } from '../realtime/ws-client.js';
 import { mountParticipantHeader } from '../components/participant-header.js';
 import { renderAlert, renderEmptyState, showToast } from '../components/feedback.js';
@@ -119,6 +119,10 @@ async function verifyJoinedParticipant() {
       renderQuestions();
     });
     wsClient.on(WS_EVENTS.SESSION_NOTIFICATION, (msg) => {
+      if (msg.payload?.openEndedPrompt !== undefined) {
+        session.openEndedPrompt = msg.payload.openEndedPrompt;
+        renderQuestions();
+      }
       if (msg.payload?.message) showToast(msg.payload.message, msg.payload.level || 'info');
     });
     wsClient.on(WS_EVENTS.SESSION_ENDED, () => {
@@ -153,7 +157,14 @@ function renderQuestions() {
 
   updateHeader();
 
-  if (viewMode === 'moderated') {
+  if (session?.openEndedPrompt) {
+    bannerEl.innerHTML = renderAlert({
+      variant: 'info',
+      title: 'Host Open-Ended Question',
+      message: session.openEndedPrompt,
+    });
+    bannerEl.classList.remove('is-hidden');
+  } else if (viewMode === 'moderated') {
     bannerEl.innerHTML = renderAlert({
       variant: 'info',
       title: 'Moderation Enabled (Preview)',
@@ -198,7 +209,14 @@ function renderQuestions() {
         }
         votedIds.add(id);
         target.hasVoted = true;
-        activeWsClient.send(WS_EVENTS.QA_VOTE, { questionId: id });
+        activeWsClient
+          .sendCommand(WS_EVENTS.QA_VOTE, { questionId: id })
+          .catch((err) => {
+            votedIds.delete(id);
+            target.hasVoted = false;
+            renderQuestions();
+            showToast(err?.message || 'Unable to upvote question', 'warning');
+          });
         renderQuestions();
         return;
       }
@@ -231,17 +249,33 @@ function initStudentQa() {
     }
     input?.classList.remove('is-invalid');
 
-    if (activeWsClient) {
-      activeWsClient
-        .request(WS_EVENTS.QA_SUBMIT_QUESTION, {
-          questionText: text,
-          isAnonymous: anonCheck?.checked ?? true,
-        })
+    if (sessionCode) {
+      const stored = getParticipantSession(sessionCode);
+      const submitBtn = form.querySelector('button[type="submit"]');
+      const payload = {
+        questionText: text,
+        isAnonymous: anonCheck?.checked ?? true,
+      };
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Sending...';
+      }
+      const sendPromise =
+        activeWsClient && activeWsClient.ws?.readyState === WebSocket.OPEN
+          ? activeWsClient.sendCommand(WS_EVENTS.QA_SUBMIT_QUESTION, payload)
+          : submitParticipantQuestion(sessionCode, stored?.participantToken || '', payload);
+
+      sendPromise
         .then((res) => {
           input.value = '';
           if (counter) counter.textContent = '0 / 280';
-          const status = res?.payload?.question?.status;
-          if (status === 'pending') {
+          const q = res?.payload?.question || res?.question;
+          if (q && q.status !== 'pending' && !questions.some((item) => item.id === q.id)) {
+            questions.unshift(normalizeQuestion(q));
+            viewMode = 'ready';
+            renderQuestions();
+          }
+          if (q?.status === 'pending') {
             showToast('Question submitted for Host moderation', 'info');
           } else {
             showToast('Question posted to Q&A board', 'success');
@@ -249,6 +283,12 @@ function initStudentQa() {
         })
         .catch((err) => {
           showToast(err?.message || 'Unable to submit question', 'warning');
+        })
+        .finally(() => {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Send Question';
+          }
         });
       return;
     }

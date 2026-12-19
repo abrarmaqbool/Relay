@@ -246,19 +246,26 @@ function renderActivePoll() {
   renderOptionsList();
 }
 
+let activeBuilderMode = 'mcq';
+
 function switchTab(mode) {
+  activeBuilderMode = mode === 'open' ? 'open' : 'mcq';
   const mcqPanel = document.getElementById('panel-mcq');
   const openPanel = document.getElementById('panel-open');
   const tabMcq = document.getElementById('tab-mcq');
   const tabOpen = document.getElementById('tab-open');
+  const saveBtn = document.getElementById('builder-save-poll-btn');
 
-  const isMcq = mode !== 'open';
+  const isMcq = activeBuilderMode !== 'open';
   mcqPanel?.classList.toggle('is-hidden', !isMcq);
   openPanel?.classList.toggle('is-hidden', isMcq);
   tabMcq?.classList.toggle('is-active', isMcq);
   tabOpen?.classList.toggle('is-active', !isMcq);
   tabMcq?.setAttribute('aria-selected', String(isMcq));
   tabOpen?.setAttribute('aria-selected', String(!isMcq));
+  if (saveBtn) {
+    saveBtn.textContent = isMcq ? 'Save Poll' : 'Save Open-Ended Prompt';
+  }
 }
 
 function collectSessionPayload(targetStatus) {
@@ -274,6 +281,8 @@ function collectSessionPayload(targetStatus) {
     sessionMode: modeEl?.value || 'polls_and_qa',
     allowAnonymousJoining: Boolean(anonEl?.checked),
     showResultsAutomatically: Boolean(autoResEl?.checked),
+    qaModerationRequired: document.getElementById('qa-moderation-select')?.value === 'moderated',
+    openEndedPrompt: (document.getElementById('qa-prompt-input')?.value || '').trim(),
     status: targetStatus,
   };
 }
@@ -369,6 +378,33 @@ async function saveCurrentPollToServer() {
   const poll = getActivePoll();
 
   // Ensure a Session exists first (auto-create draft if Host hasn't saved Session yet)
+  if (activeBuilderMode === 'open') {
+    const promptText = (document.getElementById('qa-prompt-input')?.value || '').trim();
+    if (!promptText) {
+      showToast('Enter an open-ended prompt first.', 'warning');
+      return;
+    }
+    if (!editingSessionId) {
+      await submitSession('draft');
+      return;
+    }
+    const token = getHostTokenForSession(editingSessionId);
+    if (savePollBtn) savePollBtn.disabled = true;
+    const qaModerationRequired = document.getElementById('qa-moderation-select')?.value === 'moderated';
+    try {
+      await updateSessionSettings(editingSessionId, token, {
+        openEndedPrompt: promptText,
+        qaModerationRequired,
+      });
+      showToast('Open-ended prompt saved & published to Student Q&A', 'success');
+    } catch (err) {
+      showToast(err.message || 'Unable to save open-ended prompt', 'error');
+    } finally {
+      if (savePollBtn) savePollBtn.disabled = false;
+    }
+    return;
+  }
+
   if (!editingSessionId) {
     const sessionPayload = collectSessionPayload('draft');
     if (sessionPayload.title.length < 3) {

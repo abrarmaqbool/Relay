@@ -144,13 +144,13 @@ function renderActivePoll() {
             <span class="material-symbols-outlined icon-18" aria-hidden="true">pause</span>
             <span>Close Poll</span>
           </button>
-          <button type="button" id="host-reveal-btn" class="btn btn-warning btn-sm" ${poll.correctAnswerEnabled ? '' : 'disabled'}>
+          <button type="button" id="host-reveal-btn" class="btn btn-warning btn-sm">
             <span class="material-symbols-outlined icon-18" aria-hidden="true">${revealCorrect ? 'visibility_off' : 'visibility'}</span>
             <span>${revealCorrect ? 'Hide Correct Answer' : 'Reveal Correct Answer'}</span>
           </button>
         </div>
 
-        <button type="button" id="host-next-poll-btn" class="btn btn-secondary btn-sm" style="color:var(--color-primary);" ${polls.length <= 1 ? 'disabled' : ''}>
+        <button type="button" id="host-next-poll-btn" class="btn btn-secondary btn-sm" style="color:var(--color-primary);">
           <span>Next Question</span>
           <span class="material-symbols-outlined icon-18" aria-hidden="true">arrow_forward</span>
         </button>
@@ -195,6 +195,10 @@ function renderActivePoll() {
   });
 
   panel.querySelector('#host-reveal-btn')?.addEventListener('click', async () => {
+    if (!poll.correctAnswerEnabled || !poll.correctOptionId) {
+      showToast('No correct answer configured for this Poll. Set one in Poll Builder.', 'info');
+      return;
+    }
     if (!hasRealSession) {
       revealCorrect = !revealCorrect;
       renderActivePoll();
@@ -217,6 +221,10 @@ function renderActivePoll() {
   });
 
   panel.querySelector('#host-next-poll-btn')?.addEventListener('click', () => {
+    if (polls.length <= 1) {
+      showToast('Only 1 Poll in this Session. Add more in Poll Builder.', 'info');
+      return;
+    }
     activePollIdx = (activePollIdx + 1) % polls.length;
     revealCorrect = false;
     renderActivePoll();

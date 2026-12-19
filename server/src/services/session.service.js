@@ -1,6 +1,7 @@
 import { AppError } from '../utils/appError.js';
 import { generateHostToken, generateSessionCode, hashToken } from '../utils/crypto.js';
 import {
+  deleteDraftSession,
   findSessionsByTokenHashes,
   insertSession,
   updateSessionSettings,
@@ -26,6 +27,7 @@ export function createSessionService({
     insertSession,
     findSessionsByTokenHashes,
     updateSessionSettings,
+    deleteDraftSession,
   },
   codeGenerator = generateSessionCode,
   tokenGenerator = generateHostToken,
@@ -178,7 +180,36 @@ export function createSessionService({
         });
       }
 
+      if (broadcaster && updates.openEndedPrompt !== undefined && updated.openEndedPrompt) {
+        broadcaster(updated.id, {
+          type: 'SESSION_NOTIFICATION',
+          payload: {
+            level: 'info',
+            message: `New Q&A prompt: ${updated.openEndedPrompt}`,
+            openEndedPrompt: updated.openEndedPrompt,
+          },
+        });
+      }
+
       return updated;
+    },
+
+    async deleteSession(currentSession) {
+      if (currentSession.status !== 'draft') {
+        throw new AppError('Only draft sessions can be deleted', {
+          statusCode: 409,
+          code: 'ONLY_DRAFT_DELETABLE',
+        });
+      }
+      const deleted = await repo.deleteDraftSession(currentSession.id);
+      if (!deleted) {
+        throw new AppError('Draft session not found', {
+          statusCode: 404,
+          code: 'SESSION_NOT_FOUND',
+        });
+      }
+      logger.info('Draft session deleted', { sessionId: currentSession.id });
+      return { deleted: true, id: currentSession.id };
     },
   };
 }

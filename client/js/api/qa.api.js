@@ -44,3 +44,13 @@ export function listParticipantQuestions(sessionCode) {
     method: 'GET',
   });
 }
+
+export function submitParticipantQuestion(sessionCode, participantToken, payload) {
+  return apiRequest(`/api/sessions/code/${encodeURIComponent(sessionCode)}/questions`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${participantToken}`,
+    },
+    body: JSON.stringify(payload),
+  });
+}

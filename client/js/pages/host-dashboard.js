@@ -6,6 +6,7 @@ import {
   saveHostSession,
 } from '../utils/host-store.js';
 import {
+  deleteHostSession,
   getHostSession,
   lookupHostSessions,
   updateSessionSettings,
@@ -55,6 +56,9 @@ function renderRowActions(session) {
   } else if (session.status === 'draft') {
     buttons.push(
       `<a href="${escapeHtml(routeUrl('hostBuilder', { id: session.id }))}" class="btn btn-secondary btn-sm">Edit</a>`
+    );
+    buttons.push(
+      `<button type="button" class="btn btn-danger btn-sm" data-delete-id="${escapeHtml(session.id)}">Delete</button>`
     );
   } else {
     buttons.push(
@@ -215,6 +219,43 @@ function renderSessionsTable() {
       const token = getHostTokenForSession(id);
       if (!session || !token) return;
       openRecoveryKeyModal(session, token);
+    });
+  });
+
+  container.querySelectorAll('[data-delete-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-delete-id');
+      const session = loadedSessions.find((s) => s.id === id);
+      const token = getHostTokenForSession(id);
+      if (!session || !token) {
+        showToast('Host credential missing for this Draft Session', 'error');
+        return;
+      }
+      openModal({
+        title: 'Delete Draft Session?',
+        bodyHtml: `<p class="type-body-md text-muted">Deleting <strong>${escapeHtml(session.title)}</strong> (${escapeHtml(session.code)}) permanently removes this draft and its queued polls.</p>`,
+        footerHtml: `
+          <button type="button" class="btn btn-secondary" data-modal-close>Cancel</button>
+          <button type="button" class="btn btn-danger" id="confirm-delete-draft-btn">Delete Draft</button>
+        `,
+        onMount: (modalEl, close) => {
+          const confirmBtn = modalEl.querySelector('#confirm-delete-draft-btn');
+          confirmBtn?.addEventListener('click', async () => {
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = 'Deleting...';
+            try {
+              await deleteHostSession(id, token);
+              close();
+              showToast('Draft session deleted', 'info');
+              await loadDashboardData();
+            } catch (err) {
+              confirmBtn.disabled = false;
+              confirmBtn.textContent = 'Delete Draft';
+              showToast(err.message || 'Unable to delete draft session', 'error');
+            }
+          });
+        },
+      });
     });
   });
 }

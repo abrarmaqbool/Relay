@@ -10,6 +10,7 @@ export function createQaRouter({ qaController, requireHostAuth }) {
     qaController.moderateQuestion,
   );
   router.get('/sessions/code/:code/questions', qaController.listParticipantQuestions);
+  router.post('/sessions/code/:code/questions', qaController.submitParticipantQuestion);
 
   return router;
 }

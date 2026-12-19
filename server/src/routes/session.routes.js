@@ -40,6 +40,7 @@ export function createSessionRoutes({
   });
 
   router.patch('/sessions/:id/settings', requireHostAuth, sessionController.updateSettings);
+  router.delete('/sessions/:id', requireHostAuth, sessionController.deleteDraft);
 
   return router;
 }

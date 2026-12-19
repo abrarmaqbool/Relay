@@ -1,0 +1,2 @@
+ALTER TABLE sessions
+  ADD COLUMN IF NOT EXISTS open_ended_prompt TEXT NOT NULL DEFAULT '';

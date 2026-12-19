@@ -137,6 +137,22 @@ export function validateUpdateSettingsPayload(body) {
     }
   }
 
+  if (body.qaModerationRequired !== undefined) {
+    if (typeof body.qaModerationRequired !== 'boolean') {
+      fields.qaModerationRequired = 'qaModerationRequired must be a boolean.';
+    } else {
+      updates.qaModerationRequired = body.qaModerationRequired;
+    }
+  }
+
+  if (body.openEndedPrompt !== undefined) {
+    if (typeof body.openEndedPrompt !== 'string' || body.openEndedPrompt.trim().length > 500) {
+      fields.openEndedPrompt = 'openEndedPrompt must be a string up to 500 characters.';
+    } else {
+      updates.openEndedPrompt = body.openEndedPrompt.trim();
+    }
+  }
+
   if (body.status !== undefined) {
     if (typeof body.status !== 'string' || !ALLOWED_SESSION_STATUSES.has(body.status)) {
       fields.status = 'Status must be draft, active, closed, or completed.';

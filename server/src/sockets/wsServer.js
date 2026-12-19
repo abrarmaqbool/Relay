@@ -67,7 +67,7 @@ export function createRelayWsServer({
 
   if (qaService && typeof qaService.setBroadcaster === 'function') {
     qaService.setBroadcaster((sessionId, event) => {
-      const options = event.targetRole ? { role: event.targetRole } : {};
+      const options = event.targetRole ? { roles: [event.targetRole] } : {};
       return connectionManager.broadcastToSession(
         sessionId,
         createServerEvent(event.type, sessionId, event.payload),

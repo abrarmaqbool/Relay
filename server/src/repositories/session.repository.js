@@ -11,6 +11,8 @@ function mapSessionRow(row) {
     sessionMode: row.session_mode,
     allowAnonymousJoining: row.allow_anonymous_joining,
     showResultsAutomatically: row.show_results_automatically,
+    qaModerationRequired: Boolean(row.qa_moderation_required),
+    openEndedPrompt: row.open_ended_prompt || '',
     status: row.status,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -62,7 +64,7 @@ export async function insertSession(
 export async function findSessionByIdWithAuth(sessionId, dbConfig = config.db) {
   const result = await query(
     `SELECT s.id, s.code, s.title, s.description, s.host_token_hash, s.session_mode,
-            s.allow_anonymous_joining, s.show_results_automatically, s.status,
+            s.allow_anonymous_joining, s.show_results_automatically, s.qa_moderation_required, s.open_ended_prompt, s.status,
             s.created_at, s.updated_at, s.started_at, s.ended_at,
             (SELECT COUNT(*) FROM participants p WHERE p.session_id = s.id) AS participant_count,
             (SELECT COUNT(*) FROM polls pl WHERE pl.session_id = s.id) AS poll_count,
@@ -129,6 +131,14 @@ export async function updateSessionSettings(sessionId, updates, dbConfig = confi
     fields.push(`show_results_automatically = $${idx++}`);
     values.push(updates.showResultsAutomatically);
   }
+  if (updates.qaModerationRequired !== undefined) {
+    fields.push(`qa_moderation_required = $${idx++}`);
+    values.push(updates.qaModerationRequired);
+  }
+  if (updates.openEndedPrompt !== undefined) {
+    fields.push(`open_ended_prompt = $${idx++}`);
+    values.push(updates.openEndedPrompt);
+  }
   if (updates.status !== undefined) {
     fields.push(`status = $${idx++}`);
     values.push(updates.status);
@@ -148,7 +158,7 @@ export async function updateSessionSettings(sessionId, updates, dbConfig = confi
      SET ${fields.join(', ')}
      WHERE id = $${idx}
      RETURNING id, code, title, description, session_mode,
-               allow_anonymous_joining, show_results_automatically, status,
+               allow_anonymous_joining, show_results_automatically, qa_moderation_required, open_ended_prompt, status,
                created_at, updated_at, started_at, ended_at`,
     values,
     dbConfig
@@ -157,4 +167,29 @@ export async function updateSessionSettings(sessionId, updates, dbConfig = confi
   return mapSessionRow(result.rows[0]);
 }
 
+export async function deleteDraftSession(sessionId, dbConfig = config.db) {
+  const result = await query(
+    `DELETE FROM sessions
+     WHERE id = $1 AND status = 'draft'
+     RETURNING id`,
+    [sessionId],
+    dbConfig
+  );
+  return result.rows[0] || null;
+}
+
 export const findById = findSessionByIdWithAuth;
+
+export async function findByCode(code, dbConfig = config.db) {
+  const result = await query(
+    `SELECT id, code, title, description, session_mode,
+            allow_anonymous_joining, show_results_automatically, qa_moderation_required, open_ended_prompt, status,
+            created_at, updated_at, started_at, ended_at
+     FROM sessions
+     WHERE UPPER(code) = UPPER($1)
+     LIMIT 1`,
+    [String(code || '').trim()],
+    dbConfig
+  );
+  return mapSessionRow(result.rows[0]);
+}

@@ -57,17 +57,19 @@ export function createQaService({
 
   async function submitQuestion(sessionId, participantId, payload) {
     const session = await requireSessionById(sessionId);
-    if (session.status !== 'open') {
-      throw new AppError(
-        'Questions can only be submitted while the session is open',
-        409,
-        'SESSION_NOT_OPEN',
-      );
+    if (session.status !== 'active' && session.status !== 'open') {
+      throw new AppError('Questions can only be submitted while the session is active', {
+        statusCode: 409,
+        code: 'SESSION_NOT_OPEN',
+      });
     }
 
     const participant = await participantRepository.findById(participantId);
     if (!participant || participant.sessionId !== sessionId) {
-      throw new AppError('Participant not found in session', 404, 'PARTICIPANT_NOT_FOUND');
+      throw new AppError('Participant not found in session', {
+        statusCode: 404,
+        code: 'PARTICIPANT_NOT_FOUND',
+      });
     }
 
     const submitCheck = validateSubmitQuestionPayload(payload);
@@ -104,17 +106,19 @@ export function createQaService({
 
   async function voteQuestion(sessionId, participantId, payload) {
     const session = await requireSessionById(sessionId);
-    if (session.status !== 'open') {
-      throw new AppError(
-        'Upvotes are only allowed while the session is open',
-        409,
-        'SESSION_NOT_OPEN',
-      );
+    if (session.status !== 'active' && session.status !== 'open') {
+      throw new AppError('Upvotes are only allowed while the session is active', {
+        statusCode: 409,
+        code: 'SESSION_NOT_OPEN',
+      });
     }
 
     const participant = await participantRepository.findById(participantId);
     if (!participant || participant.sessionId !== sessionId) {
-      throw new AppError('Participant not found in session', 404, 'PARTICIPANT_NOT_FOUND');
+      throw new AppError('Participant not found in session', {
+        statusCode: 404,
+        code: 'PARTICIPANT_NOT_FOUND',
+      });
     }
 
     const voteCheck = validateQaVotePayload(payload);
@@ -193,12 +197,38 @@ export function createQaService({
     return updated;
   }
 
+  async function submitQuestionByCode(code, participantToken, payload) {
+    if (!participantToken) {
+      throw new AppError('Participant reconnect token is required', {
+        statusCode: 401,
+        code: 'PARTICIPANT_AUTH_REQUIRED',
+      });
+    }
+    const session = await sessionRepository.findByCode(code);
+    if (!session) {
+      throw new AppError('Session not found', { statusCode: 404, code: 'SESSION_NOT_FOUND' });
+    }
+    const { hashToken } = await import('../utils/crypto.js');
+    const participant = await participantRepository.findParticipantBySessionAndTokenHash(
+      session.id,
+      hashToken(participantToken),
+    );
+    if (!participant) {
+      throw new AppError('Invalid participant token', {
+        statusCode: 401,
+        code: 'PARTICIPANT_TOKEN_INVALID',
+      });
+    }
+    return submitQuestion(session.id, participant.id, payload);
+  }
+
   return {
     setBroadcaster,
     getSessionQaSnapshot,
     listQuestionsForHost,
     listQuestionsForParticipant,
     submitQuestion,
+    submitQuestionByCode,
     voteQuestion,
     moderateQuestion,
   };

@@ -65,7 +65,7 @@ export function loadConfig(env = process.env) {
         max: 300000,
         name: 'PGPOOL_IDLE_TIMEOUT_MS',
       }),
-      connectionTimeoutMillis: parseInteger(env.PGPOOL_CONN_TIMEOUT_MS, 5000, {
+      connectionTimeoutMillis: parseInteger(env.PGPOOL_CONN_TIMEOUT_MS, 50000, {
         min: 500,
         max: 60000,
         name: 'PGPOOL_CONN_TIMEOUT_MS',
